@@ -2494,6 +2494,27 @@ internal static partial class ElementBuilder
         SetParam(e, -1140325, "RBS_SYSTEM_CLASSIFICATION_PARAM", StorageType.String, string.Join(",", texts));
     }
 
+    /// <summary>
+    /// IFC_GUID without a stored string: the element table keeps -1, and the API gives the element's export id in IFC
+    /// form, the GlobalId an IFC export writes. Runs once the export ids are applied.
+    /// </summary>
+    internal static void ApplyExportIdIfcGuid(RevitFileInfo info)
+    {
+        foreach (var e in info.Elements)
+        {
+            foreach (var p in e.Parameters)
+            {
+                if (p.Id != (int)BuiltIns.BuiltInParameter.IFC_GUID || p.Value is string { Length: > 0 }) continue;
+                if (ElementExportIds.ExportId(e.UniqueId) is { } exportId)
+                {
+                    p.StorageType = StorageType.String;
+                    p.Value = Ifc.IfcGuid.ToIfcGuid(exportId);
+                }
+                else p.HasNoRevitValue = true;
+            }
+        }
+    }
+
     private static void TraceElement(RevitFileInfo info, string stage)
     {
         if (Environment.GetEnvironmentVariable("RVTIO_TRACE_ID") is not { } id) return;
@@ -4277,6 +4298,15 @@ internal static partial class ElementBuilder
                 // a project phase reference.
                 if (!tableSet && entry.ParamId == -1012100 && !byId.ContainsKey(entry.ParamId)) continue;
                 Apply(entry.ParamId, entry.Storage, tableValue, force: tableSet, fromTable: true, noRevitValue: !hasRevitValue);
+            }
+            // Wall attachment: a JoinToRoofGStep (2262) attaches one end of the wall, m_baseOrTop 1 the top and 0 the
+            // base. The element table keeps -1 ("no stored value") for both parameters, which the API reads as not
+            // attached; a top joined by the wall's own record is set later by ApplyWallJoinedToTop.
+            if (e.CategoryId == -2000011 && recordClass is 3524 or 361)
+            {
+                int attachedEnd = np.Fields.TryGetValue("2262:m_baseOrTop", out int end) ? end : -1;
+                Apply(-1001117, StorageType.Integer, attachedEnd == 1 ? 1 : 0, force: true); // WALL_TOP_IS_ATTACHED
+                Apply(-1001118, StorageType.Integer, attachedEnd == 0 ? 1 : 0, force: true); // WALL_BOTTOM_IS_ATTACHED
             }
             if (recordClass is 3148 or 3210 or 3134 or 598)
                 ApplyMepCurveGeometry(np, recordClass, (pid, st, val, force) => Apply(pid, st, val, force), e);
@@ -9193,11 +9223,12 @@ internal static partial class ElementBuilder
                 EnsureBip(-1002110, "COARSE_SCALE_FILL_PATTERN_COLOR", StorageType.Integer, 0, hasNoRevitValue: true);
                 EnsureBip(-1002103, "WALL_STRUCTURE_ID_PARAM", StorageType.None, -1, hasNoRevitValue: true);
 
-                // WALL_ATTR_ROOM_BOUNDING (-1001007): physical walls default to "room bounding" = 1
+                // WALL_ATTR_ROOM_BOUNDING (-1001007): physical walls default to "room bounding" = 1; a 0 stored in the
+                // wall's own m_roomBounding field is the value the user set and stays.
                 var rbParam = parametersById.GetValueOrDefault(-1001007);
                 if (rbParam == null)
                     EnsureBip(-1001007, "WALL_ATTR_ROOM_BOUNDING", StorageType.Integer, 1);
-                else if (rbParam.Value is int iv && iv == 0) rbParam.Value = 1; // override extracted 0
+                else if (rbParam.Value is int iv && iv == 0 && !rbParam.FromNativeFields) rbParam.Value = 1; // override extracted 0
 
                 // STRUCTURAL_ANALYTICAL_MODEL (-1001552): walls default to 1 when structural
                 // significant

@@ -2494,6 +2494,27 @@ internal static partial class ElementBuilder
         SetParam(e, -1140325, "RBS_SYSTEM_CLASSIFICATION_PARAM", StorageType.String, string.Join(",", texts));
     }
 
+    /// <summary>
+    /// IFC_GUID without a stored string: the element table keeps -1, and the API gives the element's export id in IFC
+    /// form, the GlobalId an IFC export writes. Runs once the export ids are applied.
+    /// </summary>
+    internal static void ApplyExportIdIfcGuid(RevitFileInfo info)
+    {
+        foreach (var e in info.Elements)
+        {
+            foreach (var p in e.Parameters)
+            {
+                if (p.Id != (int)BuiltIns.BuiltInParameter.IFC_GUID || p.Value is string { Length: > 0 }) continue;
+                if (ElementExportIds.ExportId(e.UniqueId) is { } exportId)
+                {
+                    p.StorageType = StorageType.String;
+                    p.Value = Ifc.IfcGuid.ToIfcGuid(exportId);
+                }
+                else p.HasNoRevitValue = true;
+            }
+        }
+    }
+
     private static void TraceElement(RevitFileInfo info, string stage)
     {
         if (Environment.GetEnvironmentVariable("RVTIO_TRACE_ID") is not { } id) return;

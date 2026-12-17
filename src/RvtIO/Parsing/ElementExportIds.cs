@@ -97,6 +97,14 @@ internal static class ElementExportIds
     internal static Guid ExportId(Guid episode, ulong originalElementId) =>
         XorTail(episode, originalElementId);
 
+    /// <summary>The export id of an element from its UniqueId: the episode GUID, a dash, the original element id in hex.</summary>
+    internal static Guid? ExportId(string? uniqueId) =>
+        uniqueId is { Length: 45 } && uniqueId[36] == '-'
+        && Guid.TryParseExact(uniqueId.AsSpan(0, 36), "D", out var episode)
+        && uint.TryParse(uniqueId.AsSpan(37), System.Globalization.NumberStyles.AllowHexSpecifier, System.Globalization.CultureInfo.InvariantCulture, out uint originalId)
+            ? ExportId(episode, originalId)
+            : null;
+
     /// <summary>
     /// <c>ExporterIFCUtils.CreateSubElementGUID</c>: the export id with the index XORed into bits
     /// 32-63.

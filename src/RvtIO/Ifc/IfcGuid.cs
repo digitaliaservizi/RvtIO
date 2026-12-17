@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using RvtIO.BuiltIns;
@@ -26,13 +25,7 @@ internal static class IfcGuid
                 return stored;
         }
 
-        if (element.UniqueId is { Length: 45 } uniqueId && uniqueId[36] == '-'
-            && Guid.TryParseExact(uniqueId.AsSpan(0, 36), "D", out var episode)
-            && uint.TryParse(uniqueId.AsSpan(37), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint originalId))
-        {
-            return ToIfcGuid(ElementExportIds.ExportId(episode, originalId));
-        }
-        return null;
+        return ElementExportIds.ExportId(element.UniqueId) is { } exportId ? ToIfcGuid(exportId) : null;
     }
 
     /// <summary>Convert a .NET Guid to IFC GlobalId (22 chars).</summary>

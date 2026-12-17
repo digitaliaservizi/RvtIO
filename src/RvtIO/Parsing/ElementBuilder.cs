@@ -9889,6 +9889,13 @@ internal static partial class ElementBuilder
                 else if (state.ElemParamStrings.TryGetValue(elemId, out var paramStrMap)
                     && paramStrMap.TryGetValue((uint)b.BipId, out string? strVal))
                 { param.StorageType = StorageType.String; param.Value = strVal; }
+                else if ((b.Value is null or -1) && FamilyParamStorageFromSpec(state, b.BipId) is StorageType.String or StorageType.ElementId)
+                {
+                    // No stored value of a text or element parameter: the element table's -1 is not an Integer value.
+                    param.StorageType = FamilyParamStorageFromSpec(state, b.BipId);
+                    param.Value = param.StorageType == StorageType.String ? "" : -1;
+                    param.HasNoRevitValue = true;
+                }
                 else
                 {
                     param.StorageType = b.Value.HasValue ? StorageType.Integer : StorageType.None;

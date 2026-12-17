@@ -2515,6 +2515,21 @@ internal static partial class ElementBuilder
         }
     }
 
+    /// <summary>
+    /// Elevation at Top/Bottom Survey are shared heights: the internal heights the earlier passes give them plus the
+    /// vertical offset of the active project location (a rotation about Z leaves heights alone).
+    /// </summary>
+    internal static void ApplySurveyElevations(RevitFileInfo info, double sharedOffsetZ)
+    {
+        if (sharedOffsetZ == 0 || !double.IsFinite(sharedOffsetZ)) return;
+        foreach (var e in info.Elements)
+            foreach (var p in e.Parameters)
+                if (p.Id is (int)BuiltIns.BuiltInParameter.STRUCTURAL_ELEVATION_AT_TOP_SURVEY
+                        or (int)BuiltIns.BuiltInParameter.STRUCTURAL_ELEVATION_AT_BOTTOM_SURVEY
+                    && p.Value is double height && double.IsFinite(height) && !p.HasNoRevitValue)
+                    p.Value = height + sharedOffsetZ;
+    }
+
     private static void TraceElement(RevitFileInfo info, string stage)
     {
         if (Environment.GetEnvironmentVariable("RVTIO_TRACE_ID") is not { } id) return;

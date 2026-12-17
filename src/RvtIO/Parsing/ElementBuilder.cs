@@ -2075,9 +2075,12 @@ internal static partial class ElementBuilder
         byId ??= IndexElements(info.Elements);
         foreach (var e in info.Elements)
         {
-            if (e.CategoryId != -2001320 || e.NativeMasterSymbolId == null || e.InstanceSymbolId is not int symbolId
-                || !byId.TryGetValue(symbolId, out var symbol) || symbol.SymbolFramingLength is not double length) continue;
-            SetParam(e, -1001375, "INSTANCE_LENGTH_PARAM", StorageType.Double, length);
+            if (e.CategoryId != -2001320 || e.NativeMasterSymbolId == null) continue;
+            // The symbol's stored framing length, else the length of the member's drive line (its location curve).
+            double? length = e.InstanceSymbolId is int symbolId && byId.TryGetValue(symbolId, out var symbol)
+                ? symbol.SymbolFramingLength : null;
+            length ??= e.CurveDriverLineLength is double drive && double.IsFinite(drive) && drive > 0 ? drive : null;
+            if (length is double value) SetParam(e, -1001375, "INSTANCE_LENGTH_PARAM", StorageType.Double, value);
         }
     }
 

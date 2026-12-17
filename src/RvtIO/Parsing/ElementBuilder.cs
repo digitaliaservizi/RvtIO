@@ -4278,6 +4278,15 @@ internal static partial class ElementBuilder
                 if (!tableSet && entry.ParamId == -1012100 && !byId.ContainsKey(entry.ParamId)) continue;
                 Apply(entry.ParamId, entry.Storage, tableValue, force: tableSet, fromTable: true, noRevitValue: !hasRevitValue);
             }
+            // Wall attachment: a JoinToRoofGStep (2262) attaches one end of the wall, m_baseOrTop 1 the top and 0 the
+            // base. The element table keeps -1 ("no stored value") for both parameters, which the API reads as not
+            // attached; a top joined by the wall's own record is set later by ApplyWallJoinedToTop.
+            if (e.CategoryId == -2000011 && recordClass is 3524 or 361)
+            {
+                int attachedEnd = np.Fields.TryGetValue("2262:m_baseOrTop", out int end) ? end : -1;
+                Apply(-1001117, StorageType.Integer, attachedEnd == 1 ? 1 : 0, force: true); // WALL_TOP_IS_ATTACHED
+                Apply(-1001118, StorageType.Integer, attachedEnd == 0 ? 1 : 0, force: true); // WALL_BOTTOM_IS_ATTACHED
+            }
             if (recordClass is 3148 or 3210 or 3134 or 598)
                 ApplyMepCurveGeometry(np, recordClass, (pid, st, val, force) => Apply(pid, st, val, force), e);
             else if (recordClass is 3177 or 3180)

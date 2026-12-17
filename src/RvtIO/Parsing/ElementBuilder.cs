@@ -2515,6 +2515,21 @@ internal static partial class ElementBuilder
         }
     }
 
+    /// <summary>
+    /// Elevation at Top/Bottom Survey are shared heights: the internal heights the earlier passes give them plus the
+    /// vertical offset of the active project location (a rotation about Z leaves heights alone).
+    /// </summary>
+    internal static void ApplySurveyElevations(RevitFileInfo info, double sharedOffsetZ)
+    {
+        if (sharedOffsetZ == 0 || !double.IsFinite(sharedOffsetZ)) return;
+        foreach (var e in info.Elements)
+            foreach (var p in e.Parameters)
+                if (p.Id is (int)BuiltIns.BuiltInParameter.STRUCTURAL_ELEVATION_AT_TOP_SURVEY
+                        or (int)BuiltIns.BuiltInParameter.STRUCTURAL_ELEVATION_AT_BOTTOM_SURVEY
+                    && p.Value is double height && double.IsFinite(height) && !p.HasNoRevitValue)
+                    p.Value = height + sharedOffsetZ;
+    }
+
     private static void TraceElement(RevitFileInfo info, string stage)
     {
         if (Environment.GetEnvironmentVariable("RVTIO_TRACE_ID") is not { } id) return;
@@ -2902,21 +2917,30 @@ internal static partial class ElementBuilder
         e.BoundingBoxDimensionParamIds?.Remove(id);
     }
 
-    /// <summary>Which instances carry the parameter is left to the existing passes.</summary>
+    /// <summary>
+    /// Elevation from Level of family instances. A hosted instance has its stored m_elevation; a free one its origin
+    /// above its level, or, when the reader has no origin or no level elevation for it, its stored m_instOrigin z.
+    /// Which instances carry the parameter is left to the existing passes.
+    /// </summary>
     internal static void ApplyInstanceElevationFromLevel(RevitFileInfo info, IReadOnlyDictionary<int, Element>? byId = null)
     {
         byId ??= IndexElements(info.Elements);
         foreach (var e in info.Elements)
         {
-            if (e.NativeMasterSymbolId == null || e.Transform?.Origin is not { Length: 3 } origin) continue;
+            if (e.NativeMasterSymbolId == null) continue;
             var elevationParam = e.Parameters.FirstOrDefault(p => p.Id == -1001360);
             if (elevationParam == null) continue;
-            if (e.Parameters.FirstOrDefault(p => p.Id == -1002108)?.Value is not int host || host != -1) continue;
-            if (e.Parameters.FirstOrDefault(p => p.Id == -1001352)?.Value is not int level || level <= 0
-                || !byId.TryGetValue(level, out var levelElement)
-                || levelElement.Parameters.FirstOrDefault(p => p.Id == -1007102)?.Value is not double levelElevation)
-                continue;
-            elevationParam.Value = origin[2] - levelElevation;
+            if (e.Parameters.FirstOrDefault(p => p.Id == -1002108)?.Value is not int host) continue;
+            double? elevation;
+            if (host != -1) elevation = e.InstanceStoredElevation;
+            else if (e.Transform?.Origin is { Length: 3 } origin
+                && e.Parameters.FirstOrDefault(p => p.Id == -1001352)?.Value is int level && level > 0
+                && byId.TryGetValue(level, out var levelElement)
+                && levelElement.Parameters.FirstOrDefault(p => p.Id == -1007102)?.Value is double levelElevation)
+                elevation = origin[2] - levelElevation;
+            else elevation = e.InstanceOriginZ;
+            if (elevation is not double value) continue;
+            elevationParam.Value = value;
             elevationParam.StorageType = StorageType.Double;
         }
     }
@@ -4371,6 +4395,8 @@ internal static partial class ElementBuilder
                 e.InstanceIsVertical = vertical != 0;
             if (doubleFields.TryGetValue("1794:m_instOrigin@2", out double originZ) && double.IsFinite(originZ))
                 e.InstanceOriginZ = originZ;
+            if (doubleFields.TryGetValue("1795:m_elevation", out double storedElevation) && double.IsFinite(storedElevation))
+                e.InstanceStoredElevation = storedElevation;
             if (doubleFields.TryGetValue("1794:m_instOrigin@0", out double originX) && double.IsFinite(originX)
                 && doubleFields.TryGetValue("1794:m_instOrigin@1", out double originY) && double.IsFinite(originY))
                 e.InstanceOriginXY = (originX, originY);
@@ -8551,10 +8577,10 @@ internal static partial class ElementBuilder
                 foreach (var (projKey, elemValue) in symToVals[symId])
                 {
                     var p = FindParameterById(e.Parameters, projKey);
-                    if (p == null) continue; // only fill existing params
-                    bool isPlaceholder = p.Value == null
-                        || (p.Value is int iv && (iv == 0 || iv == -1))
-                        || (p.Value is string s && (string.IsNullOrEmpty(s) || s == "-1"));
+                    // Only fill existing ElementId params: a 0 or an empty value of a parameter of another storage is its
+                    // value, not a placeholder of an element id.
+                    if (p == null || p.StorageType != StorageType.ElementId) continue;
+                    bool isPlaceholder = p.Value == null || (p.Value is int iv && (iv == 0 || iv == -1));
                     if (!isPlaceholder) continue;
                     p.Value = elemValue;
                     p.StorageType = StorageType.ElementId;

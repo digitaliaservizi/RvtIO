@@ -1186,6 +1186,7 @@ public partial class RvtFileReader
             rvtInfo.SiteTimeZoneHours = projectLocation.TimeZoneHours;
             rvtInfo.SiteElevationFeet = projectLocation.ElevationFeet;
             rvtInfo.SitePlaceName = projectLocation.PlaceName;
+            ElementBuilder.ApplySurveyElevations(rvtInfo, projectLocation.SharedTransform[11]);
         }
         if (rvtInfo.SharedTransform is { } stf)
             diag?.WriteLine($"Shared transform:angle={Math.Atan2(stf[1], stf[0]) * 180 / Math.PI:F4}deg origin=({stf[9]:F2},{stf[10]:F2},{stf[11]:F2})");

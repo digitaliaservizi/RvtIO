@@ -163,6 +163,10 @@ namespace RvtIO.Model
         [JsonIgnore]
         internal double? InstanceOriginZ { get; set; }
 
+        /// <summary>The stored m_elevation of a family instance (class 1795): Elevation from Level of a hosted one.</summary>
+        [JsonIgnore]
+        internal double? InstanceStoredElevation { get; set; }
+
         /// <summary>FamilyInstance.m_refs FamilyLevelRef pair as stored: base (first) and top (second) level and offset.</summary>
         [JsonIgnore]
         internal (int BaseLevel, double BaseOffset, int TopLevel, double TopOffset)? FamilyLevelRefs { get; set; }

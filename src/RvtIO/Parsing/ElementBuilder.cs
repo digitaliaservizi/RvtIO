@@ -9193,11 +9193,12 @@ internal static partial class ElementBuilder
                 EnsureBip(-1002110, "COARSE_SCALE_FILL_PATTERN_COLOR", StorageType.Integer, 0, hasNoRevitValue: true);
                 EnsureBip(-1002103, "WALL_STRUCTURE_ID_PARAM", StorageType.None, -1, hasNoRevitValue: true);
 
-                // WALL_ATTR_ROOM_BOUNDING (-1001007): physical walls default to "room bounding" = 1
+                // WALL_ATTR_ROOM_BOUNDING (-1001007): physical walls default to "room bounding" = 1; a 0 stored in the
+                // wall's own m_roomBounding field is the value the user set and stays.
                 var rbParam = parametersById.GetValueOrDefault(-1001007);
                 if (rbParam == null)
                     EnsureBip(-1001007, "WALL_ATTR_ROOM_BOUNDING", StorageType.Integer, 1);
-                else if (rbParam.Value is int iv && iv == 0) rbParam.Value = 1; // override extracted 0
+                else if (rbParam.Value is int iv && iv == 0 && !rbParam.FromNativeFields) rbParam.Value = 1; // override extracted 0
 
                 // STRUCTURAL_ANALYTICAL_MODEL (-1001552): walls default to 1 when structural
                 // significant

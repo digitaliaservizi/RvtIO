@@ -505,7 +505,7 @@ internal static class NativeFieldParameters
         new(-1001107, StorageType.ElementId, "37:m_assocLevelId", ["3524", "3525", "3568"], null), // Base Constraint
         new(-1001103, StorageType.ElementId, "362:m_upToLevelId", ["3524"], null), // Top Constraint
         new(-1001007, StorageType.Integer, "1794:m_roomBounding", ["1794/-2000011", "1794/-2000032", "1794/-2000100", "1794/-2001330"], null), // Room Bounding
-        new(-1001007, StorageType.Integer, "363:m_roomBounding", ["1604", "1913/-2000032", "3054", "3451", "3524/-2000011", "565", "642"], null), // Room Bounding
+        new(-1001007, StorageType.Integer, "363:m_roomBounding", ["1604", "1913/-2000032", "3054", "3451", "3524/-2000011", "361/-2000011", "565", "642"], null), // Room Bounding
         new(-1001006, StorageType.Integer, "513:m_function", ["2559", "512"], null),
     ];
     internal static readonly HashSet<string> Keys = All.Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);

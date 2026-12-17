@@ -4900,11 +4900,15 @@ internal static partial class ElementBuilder
                 Add(-1010301, "CURTAIN_WALL_PANELS_WIDTH", Math.Max(bb[3] - bb[0], bb[4] - bb[1]));
             }
 
-            // (4) structural elevations for floors / structural framing / columns / foundations
-            if (e.CategoryId is -2000032 or -2001320 or -2001330 or -2001300)
+            // (4) structural elevations for floors / structural framing / foundations; columns
+            // have none, and framing has no survey twins
+            if (e.CategoryId is -2000032 or -2001320 or -2001300)
             {
                 Add(-1001598, "STRUCTURAL_ELEVATION_AT_TOP", bb[5]);
                 Add(-1001561, "STRUCTURAL_ELEVATION_AT_BOTTOM", bb[2]);
+            }
+            if (e.CategoryId is -2000032 or -2001300)
+            {
                 Add(-1001657, "STRUCTURAL_ELEVATION_AT_TOP_SURVEY", bb[5]);
                 Add(-1001658, "STRUCTURAL_ELEVATION_AT_BOTTOM_SURVEY", bb[2]);
             }
@@ -4916,6 +4920,50 @@ internal static partial class ElementBuilder
             e.Parameters.RemoveAll(p =>
                 p.Id is -1012805 or -1012806 or -1012807 &&
                 ((p.Value is double dv && dv <= 0) || (p.Value is int iv && iv <= 0)));
+    }
+
+    /// <summary>
+    /// The top elevation the application reports for structural framing and foundations is the
+    /// top of the body before the cuts of the elements joined to it; the box of the decoded
+    /// geometry is the cut body, so a slab that cuts a beam or a footing lowers it. A framing
+    /// member justified by its top is placed at its reference level plus the larger end offset
+    /// plus its z offset; a foundation's outline in the element header is its uncut box. Either
+    /// value replaces the computed top, and its survey twin, only when it lies between the cut
+    /// body's top and the header outline's top. Runs after the header outlines are applied.
+    /// </summary>
+    internal static void ApplyUncutStructuralTops(RevitFileInfo info)
+    {
+        var levelElev = new Dictionary<int, double>();
+        foreach (var e in info.Elements)
+            if (e.CategoryId == -2000240 && FindParameterById(e.Parameters, (int)BuiltIns.BuiltInParameter.LEVEL_ELEV) is { Value: double z })
+                levelElev[e.Id] = z;
+        const double tolerance = 1e-6;
+        foreach (var e in info.Elements)
+        {
+            if (e.CategoryId is not (-2001320 or -2001300)) continue;
+            if (!e.BoundingBoxIsHeaderOutline || e.BoundingBox is not { Length: 6 } header) continue;
+            if (e.Geometry?.BoundingBox is not { Length: 6 } cut) continue;
+            var top = FindParameterById(e.Parameters, (int)BuiltIns.BuiltInParameter.STRUCTURAL_ELEVATION_AT_TOP);
+            if (top is not { FromNativeFields: false, Value: double computed } || Math.Abs(computed - cut[5]) > tolerance) continue;
+            double? placed = e.CategoryId == -2001300 ? header[5] : FramingTopFromPlacement(e, levelElev);
+            if (placed is not double uncut || uncut < cut[5] - tolerance || uncut > header[5] + tolerance) continue;
+            top.Value = uncut;
+            if (FindParameterById(e.Parameters, (int)BuiltIns.BuiltInParameter.STRUCTURAL_ELEVATION_AT_TOP_SURVEY) is { FromNativeFields: false, Value: double } survey)
+                survey.Value = uncut;
+        }
+    }
+
+    private static double? FramingTopFromPlacement(Element e, Dictionary<int, double> levelElev)
+    {
+        double? Known(int id) => FindParameterById(e.Parameters, id) is { HasNoRevitValue: false, Value: double d } ? d : null;
+        if (FindParameterById(e.Parameters, (int)BuiltIns.BuiltInParameter.Z_JUSTIFICATION) is not { HasNoRevitValue: false, Value: 0 }
+            || FindParameterById(e.Parameters, (int)BuiltIns.BuiltInParameter.INSTANCE_REFERENCE_LEVEL_PARAM) is not { HasNoRevitValue: false, Value: int level }
+            || !levelElev.TryGetValue(level, out double levelZ)
+            || Known((int)BuiltIns.BuiltInParameter.STRUCTURAL_BEAM_END0_ELEVATION) is not double start
+            || Known((int)BuiltIns.BuiltInParameter.STRUCTURAL_BEAM_END1_ELEVATION) is not double end
+            || Known((int)BuiltIns.BuiltInParameter.Z_OFFSET_VALUE) is not double zOffset)
+            return null;
+        return levelZ + Math.Max(start, end) + zOffset;
     }
 
     /// <summary>
@@ -7765,6 +7813,7 @@ internal static partial class ElementBuilder
         });
         CreateElemTablePlaceholders(rvtInfo, state, elemByIdLookup);
         ApplyHeaderBoundingBoxes(rvtInfo, state);
+        ApplyUncutStructuralTops(rvtInfo);
         if (!releaseExportData) Parameter.ResolveZeroElementIds(rvtInfo, state);
         // NOTE: PropagateFamilyTypeValues remains disabled. The chain rule that works perfectly for
         // instance 0x0702 values (value of entry K belongs to chain[K] = next entry's binKey) does

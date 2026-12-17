@@ -4900,11 +4900,15 @@ internal static partial class ElementBuilder
                 Add(-1010301, "CURTAIN_WALL_PANELS_WIDTH", Math.Max(bb[3] - bb[0], bb[4] - bb[1]));
             }
 
-            // (4) structural elevations for floors / structural framing / columns / foundations
-            if (e.CategoryId is -2000032 or -2001320 or -2001330 or -2001300)
+            // (4) structural elevations for floors / structural framing / foundations; columns
+            // have none, and framing has no survey twins
+            if (e.CategoryId is -2000032 or -2001320 or -2001300)
             {
                 Add(-1001598, "STRUCTURAL_ELEVATION_AT_TOP", bb[5]);
                 Add(-1001561, "STRUCTURAL_ELEVATION_AT_BOTTOM", bb[2]);
+            }
+            if (e.CategoryId is -2000032 or -2001300)
+            {
                 Add(-1001657, "STRUCTURAL_ELEVATION_AT_TOP_SURVEY", bb[5]);
                 Add(-1001658, "STRUCTURAL_ELEVATION_AT_BOTTOM_SURVEY", bb[2]);
             }

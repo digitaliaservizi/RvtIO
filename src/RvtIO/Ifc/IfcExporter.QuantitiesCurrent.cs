@@ -1689,7 +1689,8 @@ public partial class IfcExporter
     }
 
     /// <summary>The Beam description (common structural quantities and NetSurfaceArea): the calculators read the
-    /// extrusion data of a prism body, in consistent units.</summary>
+    /// extrusion data of a prism body, in consistent units. The Length of a structural framing member is its Length
+    /// parameter (the drive curve, as Revit writes it); areas and volumes stay those of the cut body.</summary>
     private List<QuantityValue> BeamQuantitiesCurrent(Element element, ProfileExtrusion? body)
     {
         var result = new List<QuantityValue>();
@@ -1705,7 +1706,10 @@ public partial class IfcExporter
                 area += arcs.Area;
                 perimeter += arcs.Length;
             }
-            AddIfPositive(result, QuantityKind.Length, "Length", length);
+            double? framingLength = element.CategoryId == -2001320
+                ? ExactParameterFeetCurrent(element, null, (int)BuiltIns.BuiltInParameter.INSTANCE_LENGTH_PARAM) * FeetToMetres
+                : null;
+            AddIfPositive(result, QuantityKind.Length, "Length", framingLength ?? length);
             AddIfPositive(result, QuantityKind.Area, "CrossSectionArea", area);
             AddIfPositive(result, QuantityKind.Area, "OuterSurfaceArea", perimeter * length);
             AddIfPositive(result, QuantityKind.Area, "GrossSurfaceArea", perimeter * length + 2 * area);

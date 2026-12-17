@@ -2902,21 +2902,30 @@ internal static partial class ElementBuilder
         e.BoundingBoxDimensionParamIds?.Remove(id);
     }
 
-    /// <summary>Which instances carry the parameter is left to the existing passes.</summary>
+    /// <summary>
+    /// Elevation from Level of family instances. A hosted instance has its stored m_elevation; a free one its origin
+    /// above its level, or, when the reader has no origin or no level elevation for it, its stored m_instOrigin z.
+    /// Which instances carry the parameter is left to the existing passes.
+    /// </summary>
     internal static void ApplyInstanceElevationFromLevel(RevitFileInfo info, IReadOnlyDictionary<int, Element>? byId = null)
     {
         byId ??= IndexElements(info.Elements);
         foreach (var e in info.Elements)
         {
-            if (e.NativeMasterSymbolId == null || e.Transform?.Origin is not { Length: 3 } origin) continue;
+            if (e.NativeMasterSymbolId == null) continue;
             var elevationParam = e.Parameters.FirstOrDefault(p => p.Id == -1001360);
             if (elevationParam == null) continue;
-            if (e.Parameters.FirstOrDefault(p => p.Id == -1002108)?.Value is not int host || host != -1) continue;
-            if (e.Parameters.FirstOrDefault(p => p.Id == -1001352)?.Value is not int level || level <= 0
-                || !byId.TryGetValue(level, out var levelElement)
-                || levelElement.Parameters.FirstOrDefault(p => p.Id == -1007102)?.Value is not double levelElevation)
-                continue;
-            elevationParam.Value = origin[2] - levelElevation;
+            if (e.Parameters.FirstOrDefault(p => p.Id == -1002108)?.Value is not int host) continue;
+            double? elevation;
+            if (host != -1) elevation = e.InstanceStoredElevation;
+            else if (e.Transform?.Origin is { Length: 3 } origin
+                && e.Parameters.FirstOrDefault(p => p.Id == -1001352)?.Value is int level && level > 0
+                && byId.TryGetValue(level, out var levelElement)
+                && levelElement.Parameters.FirstOrDefault(p => p.Id == -1007102)?.Value is double levelElevation)
+                elevation = origin[2] - levelElevation;
+            else elevation = e.InstanceOriginZ;
+            if (elevation is not double value) continue;
+            elevationParam.Value = value;
             elevationParam.StorageType = StorageType.Double;
         }
     }
@@ -4371,6 +4380,8 @@ internal static partial class ElementBuilder
                 e.InstanceIsVertical = vertical != 0;
             if (doubleFields.TryGetValue("1794:m_instOrigin@2", out double originZ) && double.IsFinite(originZ))
                 e.InstanceOriginZ = originZ;
+            if (doubleFields.TryGetValue("1795:m_elevation", out double storedElevation) && double.IsFinite(storedElevation))
+                e.InstanceStoredElevation = storedElevation;
             if (doubleFields.TryGetValue("1794:m_instOrigin@0", out double originX) && double.IsFinite(originX)
                 && doubleFields.TryGetValue("1794:m_instOrigin@1", out double originY) && double.IsFinite(originY))
                 e.InstanceOriginXY = (originX, originY);

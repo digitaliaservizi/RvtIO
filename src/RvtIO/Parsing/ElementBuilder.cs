@@ -8551,10 +8551,10 @@ internal static partial class ElementBuilder
                 foreach (var (projKey, elemValue) in symToVals[symId])
                 {
                     var p = FindParameterById(e.Parameters, projKey);
-                    if (p == null) continue; // only fill existing params
-                    bool isPlaceholder = p.Value == null
-                        || (p.Value is int iv && (iv == 0 || iv == -1))
-                        || (p.Value is string s && (string.IsNullOrEmpty(s) || s == "-1"));
+                    // Only fill existing ElementId params: a 0 or an empty value of a parameter of another storage is its
+                    // value, not a placeholder of an element id.
+                    if (p == null || p.StorageType != StorageType.ElementId) continue;
+                    bool isPlaceholder = p.Value == null || (p.Value is int iv && (iv == 0 || iv == -1));
                     if (!isPlaceholder) continue;
                     p.Value = elemValue;
                     p.StorageType = StorageType.ElementId;

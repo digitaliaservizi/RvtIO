@@ -467,11 +467,13 @@ internal static class NativeFieldParameters
         new(-1001706, StorageType.Double, "918:m_offset", ["838/-2000045"], null), // Wall offset
         new(-1001658, StorageType.Double, "1913:m_bottom", ["1913/-2000032"], null), // Elevation at Bottom Survey
         new(-1001657, StorageType.Double, "1913:m_top", ["1913/-2000032"], null), // Elevation at Top Survey
+        new(-1001598, StorageType.Double, "1913:m_top", ["1913/-2000032"], null), // Elevation at Top
         new(-1001596, StorageType.Integer, "362:m_isStructuralSignificant", ["3524/-2000011"], null), // Structural
         new(-1001576, StorageType.Integer, "285:m_analyzesAs", ["285"], null), // Analyze As
         new(-1001575, StorageType.Integer, "1773:m_eBeamCutbackForColumn", ["1772/-2000700", "1772/-2002000"], null), // Beam cutback in plan
         new(-1001573, StorageType.Integer, "1708:m_orientation", ["1794/-2001320"], null), // Orientation
         new(-1001573, StorageType.Integer, "1794:m_insertOrientation", ["1794/-2001320"], null), // Orientation
+        new(-1001561, StorageType.Double, "1913:m_bottom", ["1913/-2000032"], null), // Elevation at Bottom
         new(-1001560, StorageType.Integer, "1773:m_bStructUseCap", ["1772/-2000576", "1772/-2000700", "1772/-2001300", "1772/None"], null), // Cap
         new(-1001552, StorageType.Integer, "308:m_enableAnalyticalModel", ["1794", "3524", "804"], null), // Enable Analytical Model
         new(-1001550, StorageType.Integer, "1773:m_eStructMaterialType", ["1772/-2000035", "1772/-2000576", "1772/-2000700", "1772/-2001300", "1772/-2002000", "1772/None"], null), // Material for Model Behavior

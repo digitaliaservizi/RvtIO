@@ -1918,7 +1918,11 @@ internal static partial class ElementBuilder
                 return definitionClass switch
                 {
                     2866 => StorageType.Integer, // ParamDefYesNo
+                    2756 => StorageType.Integer, // ParamDefInt
+                    612 => StorageType.Double, // ParamDefValue: lengths, angles, areas, numbers
+                    606 or 2848 or 2852 => StorageType.String, // ParamDefString, ParamDefTextBrowseEdit, ParamDefURL
                     2781 => StorageType.ElementId, // ParamDefMaterialBrowse
+                    2737 => StorageType.ElementId, // ParamDefFamType
                     _ => StorageType.None,
                 };
             return StorageType.None;
@@ -9456,6 +9460,17 @@ internal static partial class ElementBuilder
                 { storage = StorageType.Double; value = 0.0; }
                 else if (spec.Contains("material") || spec.Contains("reference") || spec.Contains("category"))
                 { storage = StorageType.ElementId; value = -1; }
+            }
+            else if (FamilyParamStorageFromSpec(state, (int)id) is var kind and not StorageType.None)
+            {
+                // No spec: the kind of the parameter element's own ParamDef object.
+                (storage, value) = kind switch
+                {
+                    StorageType.Integer => (kind, (object)0),
+                    StorageType.Double => (kind, 0.0),
+                    StorageType.ElementId => (kind, -1),
+                    _ => (kind, ""),
+                };
             }
             else if (definition.Name is { } displayName)
             {
